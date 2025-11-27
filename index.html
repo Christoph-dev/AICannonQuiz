@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cannon Quiz</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      padding: 20px;
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 15px;
+      padding: 20px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.30);
+      position: relative;
+      overflow: hidden;
+    }
+    h1 { text-align: center; color: #667eea; margin-bottom: 16px; letter-spacing: 0.5px; }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+      padding: 10px;
+      background: #f0f0f0;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 800;
+    }
+    .stat { text-align: center; }
+    .stat .label { display:block; font-size: 12px; font-weight: 900; color:#667eea; letter-spacing: 0.2px;}
+    .stat .value { display:block; font-size: 18px; color:#222; }
+    .good { color:#28a745; }
+    .muted { opacity: 0.6; }
+
+    canvas {
+      display: block;
+      width: 100%;
+      border: 3px solid #667eea;
+      border-radius: 10px;
+      margin-bottom: 12px;
+      background: linear-gradient(to bottom, #87CEEB 0%, #E0F6FF 65%, #f7fbff 100%);
+    }
+
+    .question-area {
+      background: #f8f9fa;
+      padding: 14px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      min-height: 120px;
+      border: 1px solid rgba(0,0,0,0.06);
+    }
+    .question-text {
+      font-size: 18px;
+      margin-bottom: 10px;
+      color: #333;
+      font-weight: 800;
+    }
+    .code-snippet {
+      background: #2d2d2d;
+      color: #f8f8f2;
+      padding: 12px;
+      border-radius: 8px;
+      font-family: 'Courier New', monospace;
+      font-size: 14px;
+      white-space: pre;
+      overflow-x: auto;
+    }
+
+    .feedback {
+      padding: 10px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      font-weight: 900;
+      text-align: center;
+      display: none;
+      border: 1px solid rgba(0,0,0,0.06);
+    }
+    .feedback.correct { background: #d4edda; color: #155724; display:block;}
+    .feedback.incorrect { background: #f8d7da; color: #721c24; display:block;}
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .control-group {
+      background: #f8f9fa;
+      padding: 10px;
+      border-radius: 8px;
+      text-align: center;
+      border: 1px solid rgba(0,0,0,0.06);
+    }
+    .control-label {
+      font-weight: 950;
+      margin-bottom: 5px;
+      color: #667eea;
+      letter-spacing: 0.3px;
+    }
+    .control-value {
+      font-size: 20px;
+      font-weight: 950;
+      margin: 6px 0;
+      color: #222;
+    }
+    .control-buttons {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    button {
+      padding: 10px 14px;
+      font-size: 15px;
+      font-weight: 950;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: transform 0.12s, box-shadow 0.12s, filter 0.12s;
+      color: white;
+      user-select: none;
+    }
+    button:hover { transform: translateY(-2px); box-shadow: 0 4px 10px rgba(0,0,0,0.20); }
+    button:active { transform: translateY(0); filter: brightness(0.95); }
+
+    .btn-angle { background: #ffc107; color: #333; }
+    .btn-power { background: #fd7e14; }
+    .btn-fire  { background: #dc3545; grid-column: span 3; font-size: 20px; padding: 14px; }
+    .btn-reset { background: #6c757d; width: 49%; }
+    .btn-next  { background: #28a745; width: 49%; }
+    .btn-mute  { background: #3b5bdb; }
+
+    .action-buttons { display: flex; justify-content: space-between; gap: 10px; }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .overlay.show { display: flex; }
+    .modal {
+      width: min(560px, 92%);
+      background: white;
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 18px 60px rgba(0,0,0,0.35);
+      border: 2px solid rgba(102,126,234,0.25);
+    }
+    .modal h2 { color: #667eea; text-align: center; margin-bottom: 10px; }
+    .modal .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 12px 0 16px;
+    }
+    .card {
+      background: #f8f9fa;
+      border: 1px solid rgba(0,0,0,0.06);
+      border-radius: 12px;
+      padding: 10px;
+      text-align: center;
+      font-weight: 950;
+    }
+    .card .small { font-size: 12px; color:#667eea; display:block; margin-bottom: 4px; }
+    .card .big { font-size: 20px; color:#222; display:block; }
+    .modal .buttons { display: flex; gap: 10px; justify-content: center; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🎯 Cannon Quiz 🎯</h1>
+
+    <div class="stats">
+      <div class="stat">
+        <span class="label">Correct</span>
+        <span class="value good"><span id="correct">0</span> / <span id="qTotal">12</span></span>
+      </div>
+      <div class="stat">
+        <span class="label">Shots</span>
+        <span class="value"><span id="shots">0</span></span>
+      </div>
+      <div class="stat">
+        <span class="label">Shot Accuracy</span>
+        <span class="value"><span id="accuracy">0</span>%</span>
+      </div>
+      <div class="stat">
+        <span class="label">Question</span>
+        <span class="value"><span id="qNum">1</span> / <span id="qTotal2">12</span></span>
+      </div>
+    </div>
+
+    <canvas id="gameCanvas" width="800" height="400"></canvas>
+
+    <div class="question-area">
+      <div class="question-text" id="questionText"></div>
+      <div class="code-snippet" id="codeSnippet" style="display:none;"></div>
+    </div>
+
+    <div class="feedback" id="feedback"></div>
+
+    <div class="controls">
+      <div class="control-group">
+        <div class="control-label">Angle</div>
+        <div class="control-value" id="angleDisplay">45°</div>
+        <div class="control-buttons">
+          <button class="btn-angle" onclick="adjustAngle(-5)">▼ Down</button>
+          <button class="btn-angle" onclick="adjustAngle(5)">▲ Up</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">Power</div>
+        <div class="control-value" id="powerDisplay">50</div>
+        <div class="control-buttons">
+          <button class="btn-power" onclick="adjustPower(-5)">- Less</button>
+          <button class="btn-power" onclick="adjustPower(5)">+ More</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">Audio</div>
+        <div class="control-value" id="muteLabel">On</div>
+        <div class="control-buttons">
+          <button class="btn-mute" onclick="toggleMute()">🔊 Toggle</button>
+        </div>
+      </div>
+
+      <button class="btn-fire" onclick="fire()">🔥 FIRE! 🔥</button>
+    </div>
+
+    <div class="action-buttons">
+      <button class="btn-reset" onclick="resetGame()">🔄 Reset Game</button>
+      <button class="btn-next" onclick="skipQuestion()">➡️ Skip</button>
+    </div>
+
+    <div class="overlay" id="overlay">
+      <div class="modal">
+        <h2>🏁 Results</h2>
+        <div class="grid">
+          <div class="card">
+            <span class="small">Quiz score (correct / total)</span>
+            <span class="big" id="endQuizScore">0%</span>
+          </div>
+          <div class="card">
+            <span class="small">Correct answers</span>
+            <span class="big" id="endCorrect">0</span>
+          </div>
+          <div class="card">
+            <span class="small">Shots fired</span>
+            <span class="big" id="endShots">0</span>
+          </div>
+          <div class="card">
+            <span class="small">Shot accuracy (correct / shots)</span>
+            <span class="big" id="endAccuracy">0%</span>
+          </div>
+        </div>
+        <div class="buttons">
+          <button class="btn-reset" onclick="resetGame()">Play Again</button>
+          <button class="btn-next" onclick="closeOverlay()">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================
+    // Question pool + random quiz
+    // =========================
+    const QUESTION_POOL = [
+      { prompt:"What does this code print?", code:"x = 5\nprint(x + 3)", choices:["5","8","53","x + 3"], correctIndex:1, explanation:"5 + 3 equals 8." },
+      { prompt:"What is the value of y after this code runs?", code:"y = 10\ny = y + 5", choices:["10","15","5","y + 5"], correctIndex:1, explanation:"y starts at 10, then increases by 5 to become 15." },
+      { prompt:"What does this print?", code:"name = 'Alice'\nprint('Hello ' + name)", choices:["Hello Alice","Hello name","Hello + Alice","Alice"], correctIndex:0, explanation:"String concatenation joins 'Hello ' and 'Alice'." },
+      { prompt:"What is x after this code?", code:"x = 7\nif x > 5:\n    x = 20", choices:["7","5","20","12"], correctIndex:2, explanation:"7 > 5 is true, so x becomes 20." },
+      { prompt:"How many times does this loop print 'Hi'?", code:"for i in range(3):\n    print('Hi')", choices:["2","3","4","0"], correctIndex:1, explanation:"range(3) produces 0,1,2 → three iterations." },
+      { prompt:"What does this print?", code:"a = 4\nb = 2\nprint(a * b)", choices:["6","2","8","42"], correctIndex:2, explanation:"4 × 2 = 8." },
+      { prompt:"What is the value of result?", code:"result = 15\nif result < 10:\n    result = 5\nelse:\n    result = 25", choices:["15","10","5","25"], correctIndex:3, explanation:"15 is not < 10, so else runs and result becomes 25." },
+      { prompt:"What does this print?", code:"word = 'Python'\nprint(word[0])", choices:["P","Python","0","y"], correctIndex:0, explanation:"Index 0 is the first character: 'P'." },
+      { prompt:"What is total after this loop?", code:"total = 0\nfor i in range(4):\n    total = total + 1", choices:["0","3","4","5"], correctIndex:2, explanation:"Loop runs 4 times, adding 1 each time → total = 4." },
+      { prompt:"What does this code print?", code:"x = 8\nif x == 8:\n    print('Equal')\nelse:\n    print('Not Equal')", choices:["8","Equal","Not Equal","True"], correctIndex:1, explanation:"x equals 8, so it prints 'Equal'." },
+      { prompt:"What is num after this code?", code:"num = 12\nnum = num - 7", choices:["12","7","5","19"], correctIndex:2, explanation:"12 - 7 = 5." },
+      { prompt:"What does this print?", code:"message = 'Code'\nprint(message + '123')", choices:["Code123","Code 123","message123","Error"], correctIndex:0, explanation:"Strings can be concatenated with +." },
+
+      { prompt:"Which is a valid variable name?", code:"", choices:["user_age","2ndPlace","user-name","for"], correctIndex:0, explanation:"Variables can include underscores, but can't start with a number, use '-', or be a keyword." },
+      { prompt:"What does == do in Python?", code:"", choices:["Checks equality","Assigns value","Creates a function","Ends a statement"], correctIndex:0, explanation:"== compares values; = assigns a value." },
+      { prompt:"What does this print?", code:"print(10 / 2)", choices:["5.0","5","2","Error"], correctIndex:0, explanation:"In Python 3, / returns a float." },
+      { prompt:"What does // do?", code:"", choices:["Integer (floor) division","Exponentiation","Modulo","String join"], correctIndex:0, explanation:"// performs floor division (quotient without decimals)." },
+      { prompt:"What does % do?", code:"", choices:["Remainder (modulo)","Percent convert","Power","Integer division"], correctIndex:0, explanation:"% returns the remainder after division." },
+      { prompt:"What does this print?", code:"print('Hi' * 3)", choices:["HiHiHi","Hi3","6","Error"], correctIndex:0, explanation:"String * number repeats the string." },
+      { prompt:"What is the output?", code:"x = [1, 2, 3]\nprint(x[1])", choices:["2","1","3","Error"], correctIndex:0, explanation:"Index 1 is the second element (0-based indexing)." },
+      { prompt:"Which creates an empty list?", code:"", choices:["[]","{}","()","<>"], correctIndex:0, explanation:"[] creates an empty list. {} is a dict, () a tuple." },
+      { prompt:"What does append() do?", code:"x = [1,2]\nx.append(3)\nprint(x)", choices:["[1, 2, 3]","[1, 2]","3","Error"], correctIndex:0, explanation:"append adds an element to the end of a list." },
+      { prompt:"What does len('Python') return?", code:"", choices:["6","5","7","Error"], correctIndex:0, explanation:"len counts characters; 'Python' has 6." },
+      { prompt:"What does # do in Python?", code:"", choices:["Comment","Multiply","Index","Start a block"], correctIndex:0, explanation:"# starts a comment; Python ignores the rest of the line." },
+      { prompt:"What does break do?", code:"", choices:["Exits the loop","Skips to next iteration","Ends the program","Restarts the loop"], correctIndex:0, explanation:"break immediately exits the current loop." },
+      { prompt:"What does continue do?", code:"", choices:["Skips to next iteration","Exits the loop","Pauses the loop","Creates a loop"], correctIndex:0, explanation:"continue skips the rest of the loop body and continues with the next iteration." },
+      { prompt:"What is printed?", code:"for i in range(2, 5):\n    print(i)", choices:["2 3 4","2 3 4 5","0 1 2","3 4 5"], correctIndex:0, explanation:"range(2,5) produces 2,3,4 (stops before 5)." },
+      { prompt:"Which operator checks 'not equal'?", code:"", choices:["!=","==","<>","!=="], correctIndex:0, explanation:"Python uses != for not-equal." },
+      { prompt:"Which is mutable?", code:"", choices:["list","string","tuple","int"], correctIndex:0, explanation:"Lists are mutable; strings/tuples/ints are immutable." },
+      { prompt:"What does this print?", code:"x = None\nif x:\n    print('A')\nelse:\n    print('B')", choices:["B","A","None","Error"], correctIndex:0, explanation:"None is falsy, so else runs." },
+      { prompt:"What is printed?", code:"x = 7\nif x % 2 == 0:\n    print('Even')\nelse:\n    print('Odd')", choices:["Odd","Even","7","Error"], correctIndex:0, explanation:"7 % 2 is 1, so it's odd." },
+      { prompt:"How do you get user input?", code:"", choices:["input()","get()","read()","scan()"], correctIndex:0, explanation:"input() reads user input as a string." },
+      { prompt:"How do you open a file for reading?", code:"", choices:["open('file.txt','r')","open('file.txt','w')","read('file.txt')","file('file.txt')"], correctIndex:0, explanation:"'r' is read mode; 'w' is write mode." },
+      { prompt:"How do you close a file object f?", code:"", choices:["f.close()","close(f)","f.end()","stop(f)"], correctIndex:0, explanation:"Use the close() method on the file object." },
+      { prompt:"What does ** do?", code:"", choices:["Exponentiation","Multiply","Divide","Comment"], correctIndex:0, explanation:"** raises to a power (e.g., 2**3 = 8)." }
+    ];
+
+    const QUIZ_LENGTH = 12;
+
+    // Canvas
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // HUD
+    const elCorrect = document.getElementById('correct');
+    const elShots = document.getElementById('shots');
+    const elAccuracy = document.getElementById('accuracy');
+    const elQNum = document.getElementById('qNum');
+    const elQTotal = document.getElementById('qTotal');
+    const elQTotal2 = document.getElementById('qTotal2');
+    const questionText = document.getElementById('questionText');
+    const codeSnippet = document.getElementById('codeSnippet');
+    const feedback = document.getElementById('feedback');
+    const angleDisplay = document.getElementById('angleDisplay');
+    const powerDisplay = document.getElementById('powerDisplay');
+    const muteLabel = document.getElementById('muteLabel');
+    const overlay = document.getElementById('overlay');
+    const endQuizScore = document.getElementById('endQuizScore');
+    const endCorrect = document.getElementById('endCorrect');
+    const endShots = document.getElementById('endShots');
+    const endAccuracy = document.getElementById('endAccuracy');
+
+    // State
+    let questions = [];
+    let currentQuestionIndex = 0;
+    let correctCount = 0;
+    let shotsFired = 0;
+
+    // IMPORTANT: clear this when restarting (fixes "clouds only" crash)
+    let advanceTimer = null;
+
+    // Cannon (fixed position)
+    const cannon = {
+      x: canvas.width / 2,
+      y: canvas.height - 30,
+      angleDeg: 45, // 0..180
+      power: 50     // 20..100
+    };
+
+    // Projectile
+    let projectile = null;
+    const GRAVITY = 600; // px/s^2
+
+    // Aim preview fade
+    let previewAlpha = 1;
+    let previewFade = 0;
+
+    // Effects
+    const particles = [];
+    let shakeTime = 0;
+    let shakeMag = 0;
+
+    // Audio
+    let muted = false;
+    let audioCtx = null;
+
+    // Target anchors (will shuffle + jitter every question)
+    const TARGET_ANCHORS = [
+      { x: 150, y: 110 },
+      { x: 350, y: 90  },
+      { x: 550, y: 125 },
+      { x: 650, y: 95  }
+    ];
+
+    // Targets (A–D fixed labels/colors, but positions change per question)
+    let targets = [
+      { x: 150, y: 110, r: 40, letter: 'A', color: '#ff6b6b' },
+      { x: 350, y: 90,  r: 40, letter: 'B', color: '#4ecdc4' },
+      { x: 550, y: 125, r: 40, letter: 'C', color: '#ffe66d' },
+      { x: 650, y: 95,  r: 40, letter: 'D', color: '#95e1d3' }
+    ];
+
+    // Public functions (onclick)
+    function adjustAngle(delta) {
+      cannon.angleDeg = clamp(cannon.angleDeg + delta, 0, 180);
+      previewAlpha = 1; previewFade = 0;
+      updateControls();
+    }
+
+    function adjustPower(delta) {
+      cannon.power = clamp(cannon.power + delta, 20, 100);
+      previewAlpha = 1; previewFade = 0;
+      updateControls();
+    }
+
+    function toggleMute() {
+      muted = !muted;
+      if (!muted && !audioCtx) {
+        try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch {}
+      }
+      updateControls();
+    }
+
+    function fire() {
+      if (projectile) return;
+
+      // guard: if quiz ended but overlay was closed
+      if (!questions.length || !questions[currentQuestionIndex]) return;
+
+      shotsFired++;
+      updateHUD();
+
+      const rad = (cannon.angleDeg * Math.PI) / 180;
+      const speed = cannon.power * 7; // tuned
+      const dirX = Math.cos(rad);
+      const dirY = Math.sin(rad);
+      const barrelLen = 34;
+
+      projectile = {
+        x: cannon.x + dirX * barrelLen,
+        y: cannon.y - dirY * barrelLen,
+        vx: dirX * speed,
+        vy: -dirY * speed,
+        radius: 6
+      };
+
+      previewFade = 0.35;
+      previewAlpha = 1;
+
+      hideFeedback();
+      if (!muted) beep(220, 0.06, 0.05);
+    }
+
+    function skipQuestion() {
+      if (advanceTimer) { clearTimeout(advanceTimer); advanceTimer = null; }
+
+      if (currentQuestionIndex < questions.length - 1) {
+        currentQuestionIndex++;
+        projectile = null;
+        particles.length = 0;
+        loadQuestion();
+      } else {
+        showEnd();
+      }
+    }
+
+    function resetGame() {
+      // FIX: stop any old timers from previous run from firing into the new run
+      if (advanceTimer) { clearTimeout(advanceTimer); advanceTimer = null; }
+
+      questions = buildRandomQuiz();
+      currentQuestionIndex = 0;
+      correctCount = 0;
+      shotsFired = 0;
+      projectile = null;
+      particles.length = 0;
+      shakeTime = 0;
+      shakeMag = 0;
+      cannon.angleDeg = 45;
+      cannon.power = 50;
+      previewAlpha = 1;
+      previewFade = 0;
+
+      closeOverlay();
+
+      elQTotal.textContent = questions.length;
+      elQTotal2.textContent = questions.length;
+
+      loadQuestion();
+      updateHUD();
+      updateControls();
+    }
+
+    function closeOverlay() { overlay.classList.remove('show'); }
+
+    // Init + loop
+    let lastT = performance.now();
+    function init() {
+      resetGame();
+      requestAnimationFrame(loop);
+    }
+
+    function loop(t) {
+      const dt = Math.min(0.033, (t - lastT) / 1000);
+      lastT = t;
+
+      update(dt, t / 1000);
+      draw(t / 1000);
+
+      requestAnimationFrame(loop);
+    }
+
+    // =========================
+    // Random quiz building
+    // =========================
+    function shuffleInPlace(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function buildRandomQuiz() {
+      const pool = QUESTION_POOL.map(q => ({ ...q, choices: [...q.choices] }));
+      shuffleInPlace(pool);
+      const selected = pool.slice(0, Math.min(QUIZ_LENGTH, pool.length)).map(q => {
+        const correctText = q.choices[q.correctIndex];
+        shuffleInPlace(q.choices);
+        return { ...q, correctIndex: q.choices.indexOf(correctText) };
+      });
+      return selected;
+    }
+
+    function randRange(a, b) { return a + Math.random() * (b - a); }
+
+    function randomizeTargetLayout() {
+      const anchors = TARGET_ANCHORS.map(p => ({ ...p }));
+      shuffleInPlace(anchors);
+
+      for (let i = 0; i < targets.length; i++) {
+        const jx = randRange(-22, 22);
+        const jy = randRange(-14, 14);
+        targets[i].x = clamp(anchors[i].x + jx, 70, canvas.width - 70);
+        targets[i].y = clamp(anchors[i].y + jy, 55, canvas.height - 120);
+      }
+    }
+
+    function loadQuestion() {
+      randomizeTargetLayout();
+
+      const q = questions[currentQuestionIndex];
+      if (!q) return; // guard
+
+      questionText.textContent = q.prompt;
+
+      if (q.code) {
+        codeSnippet.textContent = q.code;
+        codeSnippet.style.display = 'block';
+      } else {
+        codeSnippet.style.display = 'none';
+      }
+      elQNum.textContent = currentQuestionIndex + 1;
+      hideFeedback();
+    }
+
+    function updateHUD() {
+      elCorrect.textContent = correctCount;
+      elShots.textContent = shotsFired;
+      const acc = shotsFired === 0 ? 0 : Math.round((correctCount / shotsFired) * 100);
+      elAccuracy.textContent = acc;
+    }
+
+    function updateControls() {
+      angleDisplay.textContent = `${Math.round(cannon.angleDeg)}°`;
+      powerDisplay.textContent = `${Math.round(cannon.power)}`;
+      muteLabel.textContent = muted ? "Off" : "On";
+      muteLabel.className = muted ? "muted" : "";
+    }
+
+    function showFeedback(isCorrect, message) {
+      feedback.textContent = message;
+      feedback.className = 'feedback ' + (isCorrect ? 'correct' : 'incorrect');
+      feedback.style.display = 'block';
+    }
+
+    function hideFeedback() {
+      feedback.className = 'feedback';
+      feedback.style.display = 'none';
+    }
+
+    function showEnd() {
+      if (advanceTimer) { clearTimeout(advanceTimer); advanceTimer = null; }
+
+      const quizScore = questions.length ? Math.round((correctCount / questions.length) * 100) : 0;
+      const shotAcc = shotsFired === 0 ? 0 : Math.round((correctCount / shotsFired) * 100);
+      endQuizScore.textContent = `${quizScore}%`;
+      endCorrect.textContent = String(correctCount);
+      endShots.textContent = String(shotsFired);
+      endAccuracy.textContent = `${shotAcc}%`;
+      overlay.classList.add('show');
+    }
+
+    function update(dt, timeSec) {
+      if (previewFade > 0) {
+        previewFade -= dt;
+        previewAlpha = clamp(previewFade / 0.35, 0, 1);
+      } else {
+        previewAlpha = 1;
+      }
+
+      if (projectile) {
+        projectile.vy += GRAVITY * dt;
+        projectile.x += projectile.vx * dt;
+        projectile.y += projectile.vy * dt;
+
+        const hitIndex = checkHit(projectile, timeSec);
+        if (hitIndex !== -1) {
+          resolveHit(hitIndex, timeSec);
+        } else {
+          if (projectile.x < -80 || projectile.x > canvas.width + 80 ||
+              projectile.y > canvas.height + 80 || projectile.y < -160) {
+            projectile = null;
+          }
+        }
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life -= dt;
+        if (p.life <= 0) { particles.splice(i, 1); continue; }
+        p.vy += GRAVITY * 0.35 * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.rot += p.vr * dt;
+      }
+
+      if (shakeTime > 0) {
+        shakeTime -= dt;
+        if (shakeTime <= 0) { shakeTime = 0; shakeMag = 0; }
+      }
+    }
+
+    // Bobble from the beginning, speeds up + grows slightly with difficulty
+    function getTargetPos(i, timeSec) {
+      const base = targets[i];
+
+      const denom = Math.max(1, (questions.length - 1));
+      const difficulty = clamp(currentQuestionIndex / denom, 0, 1);
+
+      const speed = 1.15 + difficulty * 1.25; // 1.15 .. 2.40
+      const ampX  = 6.0  + difficulty * 10.0; // 6 .. 16 px
+      const ampY  = 3.0  + difficulty * 6.0;  // 3 .. 9 px
+
+      const wobX = Math.sin(timeSec * speed + i * 1.70) * ampX
+                 + Math.sin(timeSec * speed * 0.55 + i * 2.10) * (ampX * 0.25);
+
+      const wobY = Math.cos(timeSec * speed * 1.12 + i * 2.30) * ampY
+                 + Math.cos(timeSec * speed * 0.65 + i * 0.90) * (ampY * 0.20);
+
+      const x = clamp(base.x + wobX, 70, canvas.width - 70);
+      const y = clamp(base.y + wobY, 55, canvas.height - 120);
+
+      return { x, y, r: base.r, letter: base.letter, color: base.color };
+    }
+
+    function checkHit(proj, timeSec) {
+      for (let i = 0; i < targets.length; i++) {
+        const tt = getTargetPos(i, timeSec);
+        const dx = proj.x - tt.x;
+        const dy = proj.y - tt.y;
+        if (Math.hypot(dx, dy) <= tt.r + proj.radius) return i;
+      }
+      return -1;
+    }
+
+    function resolveHit(targetIndex, timeSec) {
+      const q = questions[currentQuestionIndex];
+      if (!q) { projectile = null; return; }
+
+      const correct = targetIndex === q.correctIndex;
+      const tt = getTargetPos(targetIndex, timeSec);
+
+      spawnParticles(tt.x, tt.y, correct ? 28 : 18);
+      doShake(correct ? 0.12 : 0.08, correct ? 7 : 4);
+
+      projectile = null;
+
+      if (correct) {
+        correctCount++;
+        updateHUD();
+        showFeedback(true, "Correct! " + q.explanation);
+        if (!muted) beep(520, 0.08, 0.06);
+
+        if (advanceTimer) clearTimeout(advanceTimer);
+        advanceTimer = setTimeout(() => {
+          advanceTimer = null;
+          currentQuestionIndex++;
+          if (currentQuestionIndex >= questions.length) {
+            showEnd();
+          } else {
+            loadQuestion();
+          }
+        }, 900);
+      } else {
+        showFeedback(false, "Not quite — try again. " + q.explanation);
+        if (!muted) beep(160, 0.08, 0.06);
+      }
+    }
+
+    function spawnParticles(x, y, count) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 160 + Math.random() * 260;
+        particles.push({
+          x, y,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp * 0.9 - 120,
+          r: 2 + Math.random() * 4,
+          life: 0.35 + Math.random() * 0.30,
+          rot: Math.random() * Math.PI * 2,
+          vr: (Math.random() - 0.5) * 10
+        });
+      }
+    }
+
+    function doShake(duration, magnitude) { shakeTime = duration; shakeMag = magnitude; }
+
+    function beep(freq, duration, volume) {
+      try {
+        if (muted) return;
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = 'sine';
+        o.frequency.value = freq;
+        g.gain.value = volume;
+        o.connect(g);
+        g.connect(audioCtx.destination);
+        o.start();
+        o.stop(audioCtx.currentTime + duration);
+      } catch {}
+    }
+
+    function draw(timeSec) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      ctx.save();
+      if (shakeTime > 0) {
+        const sx = (Math.random() * 2 - 1) * shakeMag;
+        const sy = (Math.random() * 2 - 1) * shakeMag;
+        ctx.translate(sx, sy);
+      }
+
+      drawCloud(120, 60, 1.0);
+      drawCloud(260, 40, 0.8);
+      drawCloud(520, 65, 1.1);
+      drawCloud(680, 45, 0.9);
+
+      // guard: if quiz state is weird, don't crash
+      const q = questions[currentQuestionIndex];
+      if (q) {
+        for (let i = 0; i < targets.length; i++) drawTarget(i, getTargetPos(i, timeSec), q);
+      }
+
+      ctx.fillStyle = '#8B4513';
+      ctx.fillRect(0, canvas.height - 30, canvas.width, 30);
+      ctx.fillStyle = 'rgba(0,0,0,0.12)';
+      ctx.fillRect(0, canvas.height - 30, canvas.width, 4);
+
+      if (!projectile) drawAimPreview(previewAlpha);
+      drawCannon();
+
+      if (projectile) {
+        ctx.fillStyle = '#111';
+        ctx.beginPath();
+        ctx.arc(projectile.x, projectile.y, projectile.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(255,255,255,0.35)';
+        ctx.beginPath();
+        ctx.arc(projectile.x - 2, projectile.y - 2, projectile.radius * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      for (const p of particles) {
+        const alpha = clamp(p.life / 0.65, 0, 1);
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = `rgba(255,255,255,${0.65 * alpha})`;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    function drawTarget(i, tt, q) {
+      const choiceText = q.choices[i];
+
+      ctx.save();
+      ctx.translate(tt.x, tt.y);
+
+      ctx.fillStyle = 'rgba(102,126,234,0.18)';
+      ctx.beginPath();
+      ctx.arc(0, 0, tt.r + 10, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = tt.color;
+      ctx.beginPath();
+      ctx.arc(0, 0, tt.r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, tt.r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.beginPath();
+      ctx.arc(-tt.r * 0.28, -tt.r * 0.28, tt.r * 0.35, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#111';
+      ctx.font = '950 24px Arial';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(tt.letter, 0, -10);
+
+      ctx.font = '12px Arial';
+      const maxWidth = tt.r * 1.8;
+      const words = String(choiceText).split(' ');
+      let line = '';
+      const lines = [];
+      for (const w of words) {
+        const testLine = line + w + ' ';
+        if (ctx.measureText(testLine).width > maxWidth && line !== '') {
+          lines.push(line.trim());
+          line = w + ' ';
+        } else {
+          line = testLine;
+        }
+      }
+      lines.push(line.trim());
+      lines.forEach((l, idx) => ctx.fillText(l, 0, 16 + idx * 14));
+
+      ctx.restore();
+    }
+
+    function drawCloud(x, y, s) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(s, s);
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 18, 0, Math.PI * 2);
+      ctx.arc(18, -6, 22, 0, Math.PI * 2);
+      ctx.arc(38, 0, 18, 0, Math.PI * 2);
+      ctx.arc(22, 8, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawAimPreview(alpha) {
+      const rad = (cannon.angleDeg * Math.PI) / 180;
+      const speed = cannon.power * 7;
+      const dirX = Math.cos(rad);
+      const dirY = Math.sin(rad);
+      const barrelLen = 34;
+
+      let x = cannon.x + dirX * barrelLen;
+      let y = cannon.y - dirY * barrelLen;
+      let vx = dirX * speed;
+      let vy = -dirY * speed;
+
+      ctx.save();
+      ctx.globalAlpha = 0.35 * alpha;
+      ctx.fillStyle = '#111';
+
+      const steps = 34;
+      const stepDt = 0.045;
+      for (let i = 0; i < steps; i++) {
+        vy += GRAVITY * stepDt;
+        x += vx * stepDt;
+        y += vy * stepDt;
+        if (y > canvas.height - 30) break;
+        if (i % 2 === 0) {
+          ctx.beginPath();
+          ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    function drawCannon() {
+      const rad = (cannon.angleDeg * Math.PI) / 180;
+      const dirX = Math.cos(rad);
+      const dirY = Math.sin(rad);
+
+      ctx.save();
+      ctx.translate(cannon.x, cannon.y);
+
+      roundedRectFill(-56, 10, 112, 18, 9, '#2f3640');
+      ctx.fillStyle = 'rgba(255,255,255,0.10)';
+      ctx.fillRect(-50, 14, 100, 2);
+
+      roundedRectFill(-48, 22, 34, 10, 6, '#1f2937');
+      roundedRectFill(14, 22, 34, 10, 6, '#1f2937');
+
+      roundedRectFill(-44, -10, 88, 30, 12, '#374151');
+      roundedRectFill(-34, -18, 68, 16, 10, '#4b5563');
+
+      ctx.fillStyle = 'rgba(0,0,0,0.20)';
+      for (let i = 0; i < 4; i++) ctx.fillRect(-36 + i * 10, 2, 6, 3);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      ctx.beginPath();
+      ctx.arc(0, 4, 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      const bx0 = 10, by0 = 2;
+      const barrelLen = 26;
+
+      ctx.strokeStyle = '#111827';
+      ctx.lineWidth = 12;
+      ctx.lineCap = 'butt';
+      ctx.beginPath();
+      ctx.moveTo(bx0, by0);
+      ctx.lineTo(bx0 + dirX * barrelLen, by0 - dirY * barrelLen);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(bx0, by0 - 4);
+      ctx.lineTo(bx0 + dirX * (barrelLen * 0.9), by0 - dirY * (barrelLen * 0.9) - 4);
+      ctx.stroke();
+
+      const mx = bx0 + dirX * barrelLen;
+      const my = by0 - dirY * barrelLen;
+      ctx.save();
+      ctx.translate(mx, my);
+      ctx.rotate(-rad);
+      roundedRectFill(-6, -8, 12, 16, 4, '#0f172a');
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    function roundedRectFill(x, y, w, h, r, color) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+    // Start
+    init();
+  </script>
+</body>
+</html>
